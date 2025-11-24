@@ -1,4 +1,5 @@
 // lib/api/clientApi.ts
+import axios from 'axios';
 import {
   AuthResetPwdCredentials,
   AuthResponseLogin,
@@ -25,6 +26,7 @@ import {
   PaginatedUsersResponse,
 } from '@/types/user';
 import { nextServer } from './api';
+
 // === AUTH ===
 export const login = async (credentials: LoginCredentials) => {
   const { data } = await nextServer.post<AuthResponseLogin>(
@@ -60,8 +62,17 @@ export const logout = async (): Promise<AuthResponseLogout> => {
 };
 
 export const checkSession = async (): Promise<boolean> => {
-  const { data } = await nextServer.post<AuthResponseRefresh>('/auth/session');
-  return data.success;
+  try {
+    const { data } = await nextServer.post<AuthResponseRefresh>('/auth/session');
+    return data.success === true;
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      if (error.response?.status === 401) {
+        return false;
+      }
+    }
+    throw error;
+  }
 };
 
 export const getGoogleAuthUrl = async () => {
@@ -76,6 +87,7 @@ export async function updateEmail(newEmail: string) {
   const res = await nextServer.post('/auth/send-change-email', { newEmail });
   return res.data;
 }
+
 export async function confirmEmail(token: string, newEmail: string) {
   const { data } = await nextServer.post('/auth/confirm-email', {
     token,
@@ -84,6 +96,7 @@ export async function confirmEmail(token: string, newEmail: string) {
   console.log(data);
   return data.data;
 }
+
 // /me/current
 export const fetchCurrentUser = async (): Promise<IApiResponse> => {
   const { data } = await nextServer.get<IApiResponse>('/users/me');
@@ -131,10 +144,12 @@ export const updateStory = async (
   );
   return data;
 };
+
 export const deleteStory = async (storyId: string) => {
   const res = await nextServer.delete(`/stories/${storyId}`);
   return res.data;
 };
+
 // === USERS (AUTHORS) ===
 export const fetchAuthors = async (
   page = 1,
